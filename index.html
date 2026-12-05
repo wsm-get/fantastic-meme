@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101b1c" />
+    <meta name="description" content="Explore the wilds of Emberfall, recover the lost relics, and face the guardian beneath the old beacon." />
+    <title>Emberfall — The Last Beacon</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main id="game">
+      <div id="world" aria-label="3D game world"></div>
+      <div id="loading" class="screen loading-screen">
+        <div class="loader-mark" aria-hidden="true"></div>
+        <p>Waking the wilds...</p>
+      </div>
+      <div id="load-error" class="screen modal hidden" role="alert">
+        <section class="panel">
+          <p class="eyebrow">CAN'T ENTER THE WILDS</p>
+          <h1 id="error-title">The world could not be loaded</h1>
+          <p id="error-message">Check that WebGL is enabled and use a current browser with hardware acceleration.</p>
+          <button class="primary-button" onclick="location.reload()">Try again</button>
+        </section>
+      </div>
+
+      <section id="hud" class="hud hidden" aria-live="polite">
+        <header class="topbar">
+          <div class="brand"><span class="brand-mark">✦</span><span>EMBERFALL</span></div>
+          <div class="quest-card">
+            <p class="eyebrow">THE LAST BEACON</p>
+            <strong id="quest-title">Find the old beacon</strong>
+            <span id="quest-detail">Recover the three relic shards scattered through the wilds.</span>
+          </div>
+          <button id="pause-button" class="icon-button" aria-label="Pause game" title="Pause (Esc)">Ⅱ</button>
+        </header>
+        <div class="left-stack">
+          <div class="health-card">
+            <div class="health-label"><span>VITALS</span><span id="health-value">100 / 100</span></div>
+            <div class="health-track"><div id="health-fill" class="health-fill"></div></div>
+            <div class="stamina-track"><div id="stamina-fill" class="stamina-fill"></div></div>
+          </div>
+          <div class="relic-card"><span class="relic-icon">◇</span><span id="relic-count">RELICS&nbsp; 0 / 3</span></div>
+        </div>
+        <div class="right-stack">
+          <canvas id="minimap" width="160" height="160" aria-label="Minimap"></canvas>
+          <div class="map-label">EMBERFALL WILDS</div>
+        </div>
+        <div id="toast" class="toast hidden" role="status"></div>
+        <div id="interaction-hint" class="interaction-hint hidden">E &nbsp; Activate Beacon</div>
+        <div id="boss-bar" class="boss-bar hidden">
+          <div class="boss-label"><span>THE ASHEN WARDEN</span><span id="boss-value">100%</span></div>
+          <div class="boss-track"><div id="boss-fill" class="boss-fill"></div></div>
+        </div>
+        <div class="bottom-hint"><span class="keycap">WASD</span> MOVE <span class="dot">·</span> <span class="keycap">SHIFT</span> SPRINT <span class="dot">·</span> <span class="keycap">SPACE</span> JUMP <span class="dot">·</span> CLICK ATTACK</div>
+        <div id="touch-controls" class="touch-controls hidden">
+          <div id="move-stick" class="move-stick"><div class="stick-knob"></div></div>
+          <div class="touch-actions">
+            <button id="touch-jump" class="touch-button">JUMP</button>
+            <button id="touch-attack" class="touch-button attack-button">ATTACK</button>
+            <button id="touch-sprint" class="touch-button">RUN</button>
+            <button id="touch-interact" class="touch-button">USE</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="start-screen" class="screen modal">
+        <section class="panel title-panel">
+          <p class="eyebrow">A FRONTIER LOST TO ASH</p>
+          <h1>EMBERFALL</h1>
+          <h2>THE LAST BEACON</h2>
+          <p class="intro">The beacon has gone dark. Cross the old frontier, recover its scattered relics, and wake the guardian before the wilds claim what remains.</p>
+          <div class="start-meta"><span>OPEN WORLD</span><span>·</span><span>THIRD-PERSON ACTION</span><span>·</span><span>ONE LAST LIGHT</span></div>
+          <button id="start-button" class="primary-button">ENTER THE WILDS <span aria-hidden="true">→</span></button>
+          <p class="controls-note">WASD move · Shift sprint · Space jump · Mouse drag look · Click attack · E interact</p>
+        </section>
+      </div>
+
+      <div id="pause-screen" class="screen modal hidden">
+        <section class="panel small-panel">
+          <p class="eyebrow">TAKE A BREATH</p><h2>PAUSED</h2>
+          <p>The wilds will wait.</p>
+          <button id="resume-button" class="primary-button">RETURN TO GAME</button>
+          <button id="restart-button" class="text-button">Restart from the beginning</button>
+        </section>
+      </div>
+      <div id="end-screen" class="screen modal hidden">
+        <section class="panel small-panel">
+          <p id="end-eyebrow" class="eyebrow">THE BEACON REMEMBERS</p>
+          <h2 id="end-title">THE WILDS FALL QUIET</h2>
+          <p id="end-message"></p>
+          <button id="end-button" class="primary-button">RETURN TO THE BEACON</button>
+        </section>
+      </div>
+      <div id="damage-flash" aria-hidden="true"></div>
+    </main>
+    <script type="module">
+      const errorScreen = document.querySelector("#load-error");
+      const showError = (title, message) => {
+        document.querySelector("#loading").classList.add("hidden");
+        document.querySelector("#error-title").textContent = title;
+        document.querySelector("#error-message").textContent = message;
+        errorScreen.classList.remove("hidden");
+      };
+      const probe = document.createElement("canvas");
+      if (!probe.getContext("webgl2") && !probe.getContext("webgl")) {
+        showError("WebGL is unavailable", "Emberfall needs WebGL to draw its 3D world. Try a current browser with hardware acceleration enabled.");
+      } else {
+        try {
+          const { boot } = await import("./src/game.js");
+          boot();
+        } catch (error) {
+          console.error(error);
+          const reason = error instanceof Error ? ` (${error.message})` : "";
+          showError("The world could not be loaded", `The game module could not start${reason}. Try a current browser with hardware acceleration enabled.`);
+        }
+      }
+    </script>
+  </body>
+</html>
